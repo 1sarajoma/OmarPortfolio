@@ -3,6 +3,26 @@
 ## Career Record
 
 
+# Poket
+### AI-Native Software Engineer Intern
+September 2026 — Present
+
+## Overview
+Building and optimizing AI-powered tools across Poket's portal and field app, from cost-efficient LLM pipelines to image verification features and test reliability.
+
+## Highlights
+- Optimized an AI lead re-engagement tool that scores ~20,000 emails with the Claude API
+- Cut projected run cost by 90% (~$2,000 to ~$200 CAD) by skipping verification on non-replies
+- Added Gmail API retries to make the email scoring pipeline more reliable
+- Built the portal front end for AI survey image verification
+- Synced the portal data schema with the field app
+- Fixed portal and field app bugs through reviewed PRs and debugged failing testRigor tests
+
+## Technologies
+Claude API • Gmail API • testRigor • Git
+
+---
+
 # Food For Good
 ### Application Development Intern
 January 2026 — May 2026

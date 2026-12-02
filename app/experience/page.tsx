@@ -103,6 +103,8 @@ const SIMPLE_ICONS: Record<string, string> = {
   "STM32":         "https://cdn.simpleicons.org/stmicroelectronics/1a1a1a",
   "STM32CubeIDE":  "https://cdn.simpleicons.org/stmicroelectronics/1a1a1a",
   "Cloudinary":    "https://cdn.simpleicons.org/cloudinary/1a1a1a",
+  "Claude API":    "https://cdn.simpleicons.org/claude/1a1a1a",
+  "Gmail API":     "https://cdn.simpleicons.org/gmail/1a1a1a",
 };
 
 const LOCAL_LOGOS: Record<string, { src: string; filter: string; cropTop?: number }> = {
@@ -145,6 +147,8 @@ function getTechIcon(tech: string): React.ReactNode {
       return <svg {...SVG_FB}><path d="M9 3C7 3 6 4 6 5.5L6 9C6 10.5 4 11 4 12C4 13 6 13.5 6 15L6 18.5C6 20 7 21 9 21"/><path d="M15 3C17 3 18 4 18 5.5L18 9C18 10.5 20 11 20 12C20 13 18 13.5 18 15L18 18.5C18 20 17 21 15 21"/></svg>;
     case "Canvas API":
       return <svg {...SVG_FB}><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 21h10M12 17v4"/><path d="M8 10l2-2 3 3 2-2 3 3"/></svg>;
+    case "testRigor":
+      return <svg {...SVG_FB}><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8l1.5 1.5L12 7"/><line x1="14" y1="8.5" x2="17" y2="8.5"/><path d="M8 14l1.5 1.5L12 13"/><line x1="14" y1="14.5" x2="17" y2="14.5"/></svg>;
     case "UI Development":
       return <svg {...SVG_FB}><rect x="2" y="3" width="20" height="15" rx="2"/><line x1="6" y1="9" x2="18" y2="9"/><line x1="6" y1="13" x2="13" y2="13"/><line x1="2" y1="21" x2="22" y2="21"/></svg>;
     default:
@@ -190,6 +194,25 @@ function TechTile({ tech }: { tech: string }) {
 /* ─── Data ─── */
 
 const EXPERIENCES = [
+  {
+    id: "poket",
+    company: "Poket",
+    role: "AI-Native Software Engineer Intern",
+    period: "Sep 2026 — Present",
+    badge: "INTERNSHIP",
+    badgeColor: "#f59e0b",
+    overview: "Building and optimizing AI-powered tools across Poket's portal and field app, from cost-efficient LLM pipelines to image verification features and test reliability.",
+    highlights: [
+      "Optimized an AI lead re-engagement tool that scores ~20,000 emails with the Claude API",
+      "Cut projected run cost by 90% (~$2,000 to ~$200 CAD) by skipping verification on non-replies",
+      "Added Gmail API retries to make the email scoring pipeline more reliable",
+      "Built the portal front end for AI survey image verification",
+      "Synced the portal data schema with the field app",
+      "Fixed portal and field app bugs through reviewed PRs and debugged failing testRigor tests",
+    ],
+    tech: ["Claude API", "Gmail API", "testRigor", "Git"],
+    miiSrc: "/RSPE01/tex1_512x256_2ecf5afa7292ac72_14.png",
+  },
   {
     id: "ffg",
     company: "Food For Good",
