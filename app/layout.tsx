@@ -10,7 +10,7 @@ const newRodin = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Portfolio",
+  title: "Omar's Portfolio",
   description: "Personal portfolio",
 };
 
