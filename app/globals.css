@@ -128,6 +128,58 @@ html, body {
   transform: translate(-50%, -50%) translateY(2px);
 }
 
+/* ─── In-flow icon tile (stacked phone layout) ─── */
+.wii-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 168 / 128;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: url('/tex1_168x128_2dc2b15cda7148e3_5.png') center / 100% 100% no-repeat;
+  border: none;
+  outline: none;
+  transition: transform 0.08s ease-out;
+}
+
+.wii-tile:active { transform: translateY(2px); }
+
+.wii-tile:active::before,
+.wii-tile:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(102, 214, 229, 0.52);
+  mask: url('/tex1_168x128_2dc2b15cda7148e3_5.png') center / 100% 100% no-repeat;
+  -webkit-mask: url('/tex1_168x128_2dc2b15cda7148e3_5.png') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* ─── Sub-pages (Experience / Projects) responsive helpers ─── */
+.sub-header      { padding: 0.85rem 2.5rem; --header-pad: 2.5rem; }
+.sub-scroll      { padding: 1.8rem 3rem 2.5rem; }
+.card-head       { padding: 0.85rem 1.6rem; flex-wrap: wrap; row-gap: 0.5rem; column-gap: 0.85rem; }
+.card-sub        { padding: 0.45rem 1.6rem; }
+.card-body       { padding: 1.2rem 1.6rem; }
+.highlights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.32rem 1.4rem; margin-bottom: 1rem; }
+.gallery-btn     { position: absolute; bottom: 2px; right: 260px; width: 140px; height: 107px; }
+
+@media (max-width: 1100px) {
+  .gallery-btn     { right: 16px; bottom: 14px; width: 104px; height: 79px; }
+  .tech-row        { padding-right: 116px; }
+}
+
+@media (max-width: 760px) {
+  .sub-header      { padding: 0.6rem 1rem; --header-pad: 1rem; }
+  .sub-scroll      { padding: 1rem 0.75rem 1.5rem; gap: 1rem !important; }
+  .card-head       { padding: 0.75rem 1rem; }
+  .card-sub        { padding: 0.45rem 1rem; }
+  .card-body       { padding: 1rem 1rem 1.1rem; }
+  .highlights-grid { grid-template-columns: 1fr; }
+  .gallery-btn     { right: 10px; bottom: 10px; width: 84px; height: 64px; }
+  .tech-row        { padding-right: 92px; }
+}
+
 /* ─── Skills logo marquee ─── */
 .logo-marquee-track {
   display: flex;

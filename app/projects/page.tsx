@@ -2,84 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-
-/* ─── Sprite-sheet text ─── */
-const SPRITE_SHEETS = [
-  { src: "/tex1_512x32_b9315d7550dc913a_0.png", startCode: 51  },
-  { src: "/tex1_512x32_26c073ce7aadf652_0.png",  startCode: 70  },
-  { src: "/tex1_512x32_4dabda3cb34b27dc_0.png",  startCode: 89  },
-  { src: "/tex1_512x32_28fde9a0d7c7d4fd_0.png",  startCode: 108 },
-] as const;
-
-const SHEET_W = 512, SHEET_H = 32, CELL_W = 26, CELL_X0 = 1;
-type GlyphBounds = { left: number; width: number };
-const _cache = new Map<string, Promise<GlyphBounds[]>>();
-
-function measureSheet(src: string): Promise<GlyphBounds[]> {
-  if (!_cache.has(src)) {
-    _cache.set(src, new Promise(resolve => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = SHEET_W; canvas.height = SHEET_H;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(img, 0, 0);
-        const data = ctx.getImageData(0, 0, SHEET_W, SHEET_H).data;
-        const result: GlyphBounds[] = [];
-        for (let i = 0; i < 19; i++) {
-          const cx = CELL_X0 + i * CELL_W;
-          let minX = CELL_W, maxX = -1;
-          for (let y = 0; y < SHEET_H; y++)
-            for (let x = 0; x < CELL_W; x++) {
-              const a = data[((y * SHEET_W) + cx + x) * 4 + 3];
-              if (a > 16) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
-            }
-          result.push(maxX < 0 ? { left: 0, width: CELL_W } : { left: minX, width: maxX - minX + 1 });
-        }
-        resolve(result);
-      };
-      img.onerror = () => resolve(Array(19).fill({ left: 0, width: CELL_W }));
-      img.src = src;
-    }));
-  }
-  return _cache.get(src)!;
-}
-
-function WiiText({ text, scale = 1.3, gap = 3, glyphFilter = "invert(1)" }: {
-  text: string; scale?: number; gap?: number; glyphFilter?: string;
-}) {
-  const [metrics, setMetrics] = useState<Map<string, GlyphBounds[]> | null>(null);
-  const dispH = SHEET_H * scale;
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all(SPRITE_SHEETS.map(s => measureSheet(s.src).then(m => [s.src, m] as [string, GlyphBounds[]])))
-      .then(entries => { if (!cancelled) setMetrics(new Map(entries)); });
-    return () => { cancelled = true; };
-  }, []);
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: gap * scale }}>
-      {[...text].map((char, i) => {
-        const code = char.charCodeAt(0);
-        const sheet = SPRITE_SHEETS.find(s => code >= s.startCode && code < s.startCode + 19);
-        if (!sheet) return <span key={i} style={{ display: "inline-block", width: dispH * 0.3, height: dispH }} />;
-        const idx = code - sheet.startCode;
-        const bounds = metrics?.get(sheet.src)?.[idx];
-        const glyphL = bounds?.left ?? 0;
-        const glyphW = bounds?.width ?? CELL_W;
-        const bgX = -((CELL_X0 + idx * CELL_W + glyphL) * scale);
-        return (
-          <span key={i} style={{
-            display: "inline-block", width: glyphW * scale, height: dispH, overflow: "hidden",
-            backgroundImage: `url('${sheet.src}')`,
-            backgroundSize: `${SHEET_W * scale}px ${SHEET_H * scale}px`,
-            backgroundPosition: `${bgX}px 0`, backgroundRepeat: "no-repeat",
-            filter: glyphFilter, flexShrink: 0,
-          }} />
-        );
-      })}
-    </span>
-  );
-}
+import { WiiText, useMediaQuery } from "../_components/wii";
 
 /* ─── Tech stack tiles ─── */
 
@@ -369,6 +292,7 @@ const PROJECT_IMAGES: Record<string, { src: string; caption: string }[]> = {
 
 export default function ProjectsPage() {
   const router = useRouter();
+  const narrow = useMediaQuery("(max-width: 760px)") ?? false;
   const [entered, setEntered] = useState(false);
   const [backHovered, setBackHovered] = useState(false);
   const [hoveredGithub, setHoveredGithub] = useState<string | null>(null);
@@ -394,7 +318,7 @@ export default function ProjectsPage() {
 
   return (
     <main style={{
-      height: "100vh",
+      height: "100dvh",
       width: "100vw",
       display: "flex",
       flexDirection: "column",
@@ -423,12 +347,11 @@ export default function ProjectsPage() {
       </video>
 
       {/* ── Header ── */}
-      <header style={{
+      <header className="sub-header" style={{
         flexShrink: 0,
         background: "linear-gradient(180deg, rgba(255,255,255,0.97) 0%, rgba(220,244,255,0.93) 100%)",
         backdropFilter: "blur(12px)",
         borderBottom: "2px solid rgba(78,196,219,0.25)",
-        padding: "0.85rem 2.5rem",
         display: "flex",
         alignItems: "center",
         zIndex: 10,
@@ -450,7 +373,7 @@ export default function ProjectsPage() {
             padding: 0,
             height: 64,
             flexShrink: 0,
-            marginLeft: "calc(-2.5rem - 30px)",
+            marginLeft: "calc(-1 * var(--header-pad) - 30px)",
           }}
         >
           {/* Grey arrow-shaped badge */}
@@ -519,14 +442,13 @@ export default function ProjectsPage() {
             )}
           </div>
         </button>
-        <WiiText text="Project Log" scale={1.6} />
+        <WiiText text="Project Log" scale={narrow ? 1.05 : 1.6} justify="flex-start" />
       </header>
 
       {/* ── Scrollable cards ── */}
-      <div style={{
+      <div className="sub-scroll" style={{
         flex: 1,
         overflowY: "auto",
-        padding: "1.8rem 3rem 2.5rem",
         display: "flex",
         flexDirection: "column",
         gap: "1.6rem",
@@ -555,14 +477,13 @@ export default function ProjectsPage() {
               }}
             >
             {/* Card header bar */}
-            <div style={{
+            <div className="card-head" style={{
               background: "linear-gradient(135deg, #4ec4db 0%, #29a4c2 100%)",
-              padding: "0.85rem 1.6rem",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
             }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem 0.85rem", minWidth: 0 }}>
                 <span style={{
                   background: proj.badgeColor,
                   color: "white",
@@ -575,7 +496,7 @@ export default function ProjectsPage() {
                 }}>
                   {proj.badge}
                 </span>
-                <WiiText text={proj.name} scale={1.2} glyphFilter="none" />
+                <WiiText text={proj.name} scale={narrow ? 0.95 : 1.2} glyphFilter="none" justify="flex-start" />
                 <a
                   href={proj.github}
                   target="_blank"
@@ -592,8 +513,7 @@ export default function ProjectsPage() {
             </div>
 
             {/* Subtitle bar */}
-            <div style={{
-              padding: "0.45rem 1.6rem",
+            <div className="card-sub" style={{
               background: "rgba(78,196,219,0.07)",
               borderBottom: "1px solid rgba(78,196,219,0.12)",
             }}>
@@ -601,7 +521,7 @@ export default function ProjectsPage() {
             </div>
 
             {/* Body */}
-            <div style={{ padding: "1.2rem 1.6rem" }}>
+            <div className="card-body">
 
               {/* Overview */}
               <p style={{ color: "#555", fontSize: "0.85rem", lineHeight: 1.65, marginBottom: "1rem" }}>
@@ -612,7 +532,7 @@ export default function ProjectsPage() {
               <p style={{ fontSize: "0.59rem", letterSpacing: "0.12em", color: "#c0c0c0", marginBottom: "0.5rem" }}>
                 HIGHLIGHTS
               </p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.32rem 1.4rem", marginBottom: "1rem" }}>
+              <div className="highlights-grid">
                 {proj.highlights.map(h => (
                   <div
                     key={h}
@@ -632,7 +552,7 @@ export default function ProjectsPage() {
               <p style={{ fontSize: "0.59rem", letterSpacing: "0.12em", color: "#c0c0c0", marginBottom: "0.45rem" }}>
                 TECH STACK
               </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
+              <div className="tech-row" style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
                 {proj.tech.map(t => <TechTile key={t} tech={t} />)}
               </div>
             </div>
@@ -645,12 +565,9 @@ export default function ProjectsPage() {
               }}
               onMouseEnter={() => setHoveredImgBtn(proj.id)}
               onMouseLeave={() => setHoveredImgBtn(null)}
+              className="gallery-btn"
+              aria-label={`View ${proj.name} images`}
               style={{
-                position: "absolute",
-                bottom: 2,
-                right: 260,
-                width: 140,
-                height: 107,
                 backgroundImage: "url('/tex1_168x128_2dc2b15cda7148e3_5.png')",
                 backgroundSize: "100% 100%",
                 backgroundRepeat: "no-repeat",

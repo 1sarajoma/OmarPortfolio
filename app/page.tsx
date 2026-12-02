@@ -1,115 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { WiiText, useMediaQuery } from "./_components/wii";
 
 type SectionId = "summary" | "experience" | "projects" | "skills" | "contact";
-
-/* ─── Sprite-sheet text ─── */
-// Four 512×32 sheets covering ASCII 51 ('3') through 126 ('~'), 19 chars each.
-const SPRITE_SHEETS = [
-  { src: "/tex1_512x32_b9315d7550dc913a_0.png", startCode: 51  },
-  { src: "/tex1_512x32_26c073ce7aadf652_0.png",  startCode: 70  },
-  { src: "/tex1_512x32_4dabda3cb34b27dc_0.png",  startCode: 89  },
-  { src: "/tex1_512x32_28fde9a0d7c7d4fd_0.png",  startCode: 108 },
-] as const;
-
-const SHEET_W = 512;
-const SHEET_H = 32;
-const CELL_W  = 26;
-const CELL_X0 = 1;
-
-/* ─── Per-glyph pixel bounds, measured once via canvas ─── */
-type GlyphBounds = { left: number; width: number };
-
-const _promiseCache = new Map<string, Promise<GlyphBounds[]>>();
-
-function measureSheetAsync(src: string): Promise<GlyphBounds[]> {
-  if (!_promiseCache.has(src)) {
-    _promiseCache.set(src, new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width  = SHEET_W;
-        canvas.height = SHEET_H;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(img, 0, 0);
-        const data = ctx.getImageData(0, 0, SHEET_W, SHEET_H).data;
-        const result: GlyphBounds[] = [];
-        for (let i = 0; i < 19; i++) {
-          const cx = CELL_X0 + i * CELL_W;
-          let minX = CELL_W, maxX = -1;
-          for (let y = 0; y < SHEET_H; y++) {
-            for (let x = 0; x < CELL_W; x++) {
-              const a = data[((y * SHEET_W) + cx + x) * 4 + 3];
-              if (a > 16) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
-            }
-          }
-          result.push(maxX < 0
-            ? { left: 0, width: CELL_W }
-            : { left: minX, width: maxX - minX + 1 });
-        }
-        resolve(result);
-      };
-      img.onerror = () => resolve(Array(19).fill({ left: 0, width: CELL_W }));
-      img.src = src;
-    }));
-  }
-  return _promiseCache.get(src)!;
-}
-
-// gap: consistent px space between characters (at scale=1)
-function WiiText({ text, scale = 1.3, gap = 3, glyphFilter = "invert(1)" }: {
-  text: string; scale?: number; gap?: number; glyphFilter?: string;
-}) {
-  const [metrics, setMetrics] = useState<Map<string, GlyphBounds[]> | null>(null);
-  const dispH = SHEET_H * scale;
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      SPRITE_SHEETS.map(s => measureSheetAsync(s.src).then(m => [s.src, m] as [string, GlyphBounds[]]))
-    ).then(entries => { if (!cancelled) setMetrics(new Map(entries)); });
-    return () => { cancelled = true; };
-  }, []);
-
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: gap * scale }}>
-      {[...text].map((char, i) => {
-        const code  = char.charCodeAt(0);
-        const sheet = SPRITE_SHEETS.find(s => code >= s.startCode && code < s.startCode + 19);
-
-        if (!sheet) {
-          return <span key={i} style={{ display: "inline-block", width: dispH * 0.3, height: dispH }} />;
-        }
-
-        const idx    = code - sheet.startCode;
-        const bounds = metrics?.get(sheet.src)?.[idx];
-        const glyphL = bounds?.left  ?? 0;
-        const glyphW = bounds?.width ?? CELL_W;
-        const bgX    = -((CELL_X0 + idx * CELL_W + glyphL) * scale);
-
-        return (
-          <span
-            key={i}
-            style={{
-              display:            "inline-block",
-              width:              glyphW * scale,
-              height:             dispH,
-              overflow:           "hidden",
-              backgroundImage:    `url('${sheet.src}')`,
-              backgroundSize:     `${SHEET_W * scale}px ${SHEET_H * scale}px`,
-              backgroundPosition: `${bgX}px 0`,
-              backgroundRepeat:   "no-repeat",
-              filter:             glyphFilter,
-              flexShrink:         0,
-            }}
-          />
-        );
-      })}
-    </span>
-  );
-}
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: "summary",    label: "Summary"    },
@@ -145,7 +40,7 @@ function SummaryContent() {
       </div>
       <div style={{ borderTop: "1px solid rgba(255,255,255,0.15)", paddingTop: "0.7rem" }}>
         <p style={{ ...panelText, fontSize: "0.75rem", opacity: 0.88 }}>University of Waterloo — BASc Computer Engineering</p>
-        <p style={{ ...panelText, fontSize: "0.7rem", opacity: 0.5, marginTop: "0.2rem" }}>President's Scholarship of Distinction</p>
+        <p style={{ ...panelText, fontSize: "0.7rem", opacity: 0.5, marginTop: "0.2rem" }}>President&apos;s Scholarship of Distinction</p>
       </div>
     </div>
   );
@@ -176,9 +71,9 @@ function SkillsContent() {
   return (
     <div style={{ padding: "2rem 1.8rem 0.4rem", display: "flex", flexDirection: "column", gap: "1rem", height: "100%", justifyContent: "flex-start" }}>
       {/* Text columns */}
-      <div style={{ display: "flex", gap: "1.5rem" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem 1.5rem" }}>
         {cols.map(col => (
-          <div key={col.title} style={{ flex: 1 }}>
+          <div key={col.title} style={{ flex: "1 1 80px", minWidth: 0 }}>
             <p style={{ ...panelText, fontSize: "0.68rem", opacity: 0.5, letterSpacing: "0.08em", marginBottom: "0.5rem" }}>{col.title.toUpperCase()}</p>
             <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "0.3rem" }}>
               {col.items.map(item => (
@@ -343,196 +238,290 @@ const PREVIEW_MAP: Record<SectionId, React.ReactNode> = {
   contact:    <ContactPreview />,
 };
 
+
+/* ─── Layout constants ─── */
+
+// The menu was designed on a ~2.185:1 viewport, which shows the blue band of the
+// 1280×680 background video (rows ~2.8%–88.9%). Everything that lines up with the
+// video lives inside a "stage" locked to that aspect ratio, so it stays aligned
+// on any window shape. The video overflows the stage slightly; its white top and
+// bottom margins blend into the white page background.
+const STAGE_ASPECT   = 2.185;
+const STAGE_DESIGN_W = 1920;        // width the pixel sizes below were tuned at
+const VIDEO_SRC      = "/Video Object Remover-1778801829000.mp4";
+
+const GITHUB_URL   = "https://github.com/1sarajoma";
+const LINKEDIN_URL = "https://www.linkedin.com/in/omar-saraj-1993a433a/";
+
+const GithubIcon = ({ size }: { size: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} className="text-slate-700" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22" />
+  </svg>
+);
+
+const LinkedinIcon = ({ size }: { size: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} className="text-slate-700" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6z" />
+    <rect x="2" y="9" width="4" height="12" />
+    <circle cx="4" cy="4" r="2" />
+  </svg>
+);
+
+const openExternal = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
+
 /* ─── Page ─── */
 
 export default function Home() {
-  const router   = useRouter();
-  const [active,  setActive]  = useState<SectionId>("summary");
-  const [hovered, setHovered] = useState<SectionId | null>(null);
-
-  /* Preview follows hover; falls back to the active section */
-  const shown = hovered ?? active;
-
-  /* Button highlight: hover takes priority; if nothing hovered, active is highlighted */
-  function isHighlighted(id: SectionId) {
-    return hovered === id;
-  }
+  // Side-by-side menu needs a reasonably large landscape window; otherwise use the stacked layout.
+  const desktop = useMediaQuery("(min-width: 900px) and (min-height: 500px) and (min-aspect-ratio: 5/4)");
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden">
-      {/* ── Background video ── */}
+    <main className="relative w-screen overflow-hidden" style={{ height: "100dvh", background: "#fff" }}>
+      {desktop === null ? null : desktop ? <DesktopHome /> : <MobileHome />}
+    </main>
+  );
+}
+
+/* ─── Desktop / tablet landscape ─── */
+
+function DesktopHome() {
+  const router = useRouter();
+  const [hovered, setHovered] = useState<SectionId | null>(null);
+  const [viewport, setViewport] = useState({ w: STAGE_DESIGN_W, h: STAGE_DESIGN_W / STAGE_ASPECT });
+
+  useEffect(() => {
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const stageW = Math.min(viewport.w, viewport.h * STAGE_ASPECT);
+  // Text and fixed-size details shrink with the stage (never grow past the tuned size)
+  const s = Math.min(1, Math.max(0.5, stageW / STAGE_DESIGN_W));
+  const wide = viewport.w / viewport.h > STAGE_ASPECT + 0.01;
+
+  const onSection = (id: SectionId) => {
+    if (id === "experience") router.push("/experience");
+    else if (id === "projects") router.push("/projects");
+  };
+
+  const tileStyle: React.CSSProperties = {
+    position: "absolute",
+    top:      "81.5%",
+    width:    "20.4%",
+    height:   "26.7%",
+    zIndex:   20,
+  };
+
+  return (
+    <>
+      {/* Ultra-wide windows: blurred copy of the video fills the side bands */}
+      {wide && (
+        <video autoPlay muted loop playsInline aria-hidden
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{ filter: "blur(28px) brightness(0.95)", transform: "scale(1.15)" }}>
+          <source src={VIDEO_SRC} type="video/mp4" />
+        </video>
+      )}
+
+      <div style={{
+        position:    "absolute",
+        left:        "50%",
+        top:         "50%",
+        transform:   "translate(-50%, -50%)",
+        width:       `min(100vw, calc(100dvh * ${STAGE_ASPECT}))`,
+        aspectRatio: `${STAGE_ASPECT}`,
+      }}>
+        {/* ── Background video, positioned so its blue band fills the stage ── */}
+        <video
+          autoPlay
+          muted
+          loop
+          playsInline
+          // Nudged 0.4% wider than the stage to hide a dark column on the video's left edge
+          // (clipped back to the stage width so it doesn't show over the ultra-wide side bands)
+          style={{ position: "absolute", left: "-0.4%", top: "-3.23%", width: "100.8%", height: "116.1%", objectFit: "fill", zIndex: 0, clipPath: "inset(0 0.4%)" }}
+        >
+          <source src={VIDEO_SRC} type="video/mp4" />
+        </video>
+
+        {/* ── Left: big menu buttons ── */}
+        <div className="absolute inset-0 z-10 flex" style={{ padding: 20 * s, gap: 16 * s }}>
+          <div className="flex flex-col gap-1 justify-center min-h-0" style={{ width: "41%", marginLeft: "2.8%", marginTop: "2.5%" }}>
+            {SECTIONS.map((sec) => (
+              <button
+                key={sec.id}
+                className={`wii-button flex-none ${hovered === sec.id ? "highlighted" : ""}`}
+                style={{ height: `calc((100% - ${36 * s}px) / 4 * 0.75)` }}
+                onClick={() => { onSection(sec.id); if (sec.id !== "experience" && sec.id !== "projects") setHovered(sec.id); }}
+                onMouseEnter={() => setHovered(sec.id)}
+                onMouseLeave={() => setHovered(null)}
+              >
+                <span style={{ position: "relative", zIndex: 1 }}>
+                  <WiiText text={sec.label} scale={1.3 * Math.max(s, 0.75)} />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── Dark overlay over the centre-right panel to suppress the globe ── */}
+        <div style={{
+          position:      "absolute",
+          left:          "45.3%",
+          top:           "13%",
+          width:         "50%",
+          height:        "52.5%",
+          background:    "rgba(0, 0, 0, 0.7)",
+          borderRadius:  `${2 * s}rem`,
+          zIndex:        5,
+          pointerEvents: "none",
+        }} />
+
+        {/* ── Name / info panel (content rendered at design size, then scaled) ── */}
+        <div style={{ position: "absolute", left: "45.3%", top: "13%", width: "50%", height: "52.5%", zIndex: 15, overflow: "hidden" }}>
+          <div style={{
+            width:           `${100 / s}%`,
+            height:          `${100 / s}%`,
+            transform:       `scale(${s})`,
+            transformOrigin: "top left",
+            display:         "flex",
+            flexDirection:   "column",
+            justifyContent:  "center",
+          }}>
+            <PanelContent hovered={hovered} />
+          </div>
+        </div>
+
+        {/* ── Icon tiles — pinned over the video's coloured icon boxes ── */}
+        <button className="wii-icon-tile flex flex-col items-center justify-center gap-1" aria-label="GitHub"
+          onClick={() => openExternal(GITHUB_URL)} style={{ ...tileStyle, left: "58.5%" }}>
+          <span style={{ position: "relative", zIndex: 1 }}><GithubIcon size={80 * s} /></span>
+        </button>
+        <button className="wii-icon-tile flex flex-col items-center justify-center gap-1" aria-label="LinkedIn"
+          onClick={() => openExternal(LINKEDIN_URL)} style={{ ...tileStyle, left: "82%" }}>
+          <span style={{ position: "relative", zIndex: 1 }}><LinkedinIcon size={80 * s} /></span>
+        </button>
+      </div>
+    </>
+  );
+}
+
+function PanelContent({ hovered }: { hovered: SectionId | null }) {
+  if (hovered === "summary" || hovered === "skills" || hovered === "contact") {
+    return (
+      <div style={{ width: "100%", height: "100%" }}>
+        {hovered === "summary" && <SummaryContent />}
+        {hovered === "skills"  && <SkillsContent />}
+        {hovered === "contact" && <ContactContent />}
+      </div>
+    );
+  }
+  if (hovered) {
+    return (
+      <div style={{ textAlign: "center" }}>
+        <WiiText text={SECTIONS.find(s => s.id === hovered)?.label ?? ""} scale={2.2} glyphFilter="none" />
+        <p style={{ fontFamily: "var(--font-wii)", fontSize: "0.9rem", color: "#fff", marginTop: "0.6rem", opacity: 0.8 }}>
+          {hovered === "experience"
+            ? "Click on the Experience button to view my technical experience"
+            : "Click on the Projects button to view projects I have worked on"}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div style={{ textAlign: "center" }}>
+      <WiiText text="Omar Saraj" scale={2.7} glyphFilter="none" />
+      <p style={{ fontFamily: "var(--font-wii)", fontSize: "1rem", color: "#fff", marginTop: "0.6rem", whiteSpace: "nowrap" }}>
+        Computer Engineering student at the University of Waterloo
+      </p>
+    </div>
+  );
+}
+
+/* ─── Phones / portrait: stacked layout ─── */
+
+function MobileHome() {
+  const router = useRouter();
+  const [selected, setSelected] = useState<SectionId | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const onSection = (id: SectionId) => {
+    if (id === "experience") { router.push("/experience"); return; }
+    if (id === "projects")   { router.push("/projects");   return; }
+    setSelected(cur => (cur === id ? null : id));
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  return (
+    <div className="absolute inset-0 overflow-y-auto overflow-x-hidden">
+      {/* Background video, framed on the blue swirl */}
       <video
         autoPlay
         muted
         loop
         playsInline
-        className="absolute inset-0 w-full h-full object-cover"
-        style={{ zIndex: 0, objectPosition: "center 20%" }}
+        aria-hidden
+        className="fixed inset-0 w-full h-full object-cover"
+        style={{ zIndex: 0, objectPosition: "28% 50%", transform: "scale(1.3)" }}
       >
-        <source src="/Video Object Remover-1778801829000.mp4" type="video/mp4" />
+        <source src={VIDEO_SRC} type="video/mp4" />
       </video>
 
-      {/* ── Full-screen content ── */}
-      <div className="relative z-10 flex flex-col h-full">
+      <div className="relative z-10 mx-auto flex flex-col justify-center"
+        style={{ minHeight: "100%", maxWidth: 560, padding: "max(1rem, env(safe-area-inset-top)) 1rem max(1.2rem, env(safe-area-inset-bottom))", gap: "0.85rem" }}>
 
-        {/* Main layout — fills full height */}
-        <div className="flex flex-1 gap-4 px-5 py-5 min-h-0">
-
-          {/* ── Left: big menu buttons ── */}
-          <div className="flex flex-col gap-1 justify-center min-h-0" style={{ width: "41%", marginLeft: "2.8%", marginTop: "2.5%" }}>
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                className={`wii-button flex-none ${isHighlighted(s.id) ? "highlighted" : ""}`}
-                style={{ height: "calc((100% - 36px) / 4 * 0.75)" }}
-                onClick={() => s.id === "experience" ? router.push("/experience") : s.id === "projects" ? router.push("/projects") : setActive(s.id)}
-                onMouseEnter={() => setHovered(s.id)}
-                onMouseLeave={() => setHovered(null)}
-              >
-                <span style={{ position: "relative", zIndex: 1 }}>
-                  <WiiText text={s.label} />
-                </span>
-              </button>
-            ))}
-          </div>
-
-          {/* ── Right: transparent — video shows through ── */}
-          <div className="flex-1 min-h-0" />
-
-        </div>
-      </div>
-
-      {/* ── Dark overlay over the centre-right panel to suppress the globe ── */}
-      <div style={{
-        position:        "absolute",
-        left:            "45.3%",
-        top:             "13%",
-        width:           "50%",
-        height:          "52.5%",
-        background:      "rgba(0, 0, 0, 0.7)",
-        borderRadius:    "2rem",
-        zIndex:          5,
-        pointerEvents:   "none",
-      }} />
-
-      {/* ── Name / info panel ── */}
-      <div
-        style={{
-          position:  "absolute",
-          left:      "45.3%",
-          top:       "13%",
-          width:     "50%",
-          height:    "52.5%",
-          zIndex:    15,
-          display:   "flex",
+        {/* Info panel */}
+        <div ref={panelRef} className="preview-content" key={selected ?? "name"} style={{
+          background:   "rgba(0, 0, 0, 0.7)",
+          borderRadius: "1.5rem",
+          minHeight:    170,
+          display:      "flex",
           flexDirection: "column",
           justifyContent: "center",
-        }}
-      >
-        {hovered && (hovered === "summary" || hovered === "skills" || hovered === "contact") ? (
-          <div style={{ width: "100%", height: "100%" }}>
-            {hovered === "summary" && <SummaryContent />}
-            {hovered === "skills"  && <SkillsContent />}
-            {hovered === "contact" && <ContactContent />}
-          </div>
-        ) : hovered ? (
-          <div style={{ textAlign: "center" }}>
-            <WiiText text={SECTIONS.find(s => s.id === hovered)?.label ?? ""} scale={2.2} glyphFilter="none" />
-            {hovered === "experience" && (
-              <p style={{
-                fontFamily: "var(--font-wii)",
-                fontSize:   "0.9rem",
-                color:      "#fff",
-                marginTop:  "0.6rem",
-                opacity:    0.8,
-              }}>
-                Click on the Experience button to view my technical experience
-              </p>
+          scrollMarginTop: 16,
+        }}>
+          {selected === "summary" ? <SummaryContent />
+            : selected === "skills" ? <SkillsContent />
+            : selected === "contact" ? <ContactContent />
+            : (
+              <div style={{ textAlign: "center", padding: "1.6rem 1rem" }}>
+                <WiiText text="Omar Saraj" scale={1.6} glyphFilter="none" />
+                <p style={{ fontFamily: "var(--font-wii)", fontSize: "0.88rem", color: "#fff", marginTop: "0.6rem", lineHeight: 1.4 }}>
+                  Computer Engineering student at the University of Waterloo
+                </p>
+              </div>
             )}
-            {hovered === "projects" && (
-              <p style={{
-                fontFamily: "var(--font-wii)",
-                fontSize:   "0.9rem",
-                color:      "#fff",
-                marginTop:  "0.6rem",
-                opacity:    0.8,
-              }}>
-                Click on the Projects button to view projects I have worked on
-              </p>
-            )}
-          </div>
-        ) : (
-          <div style={{ textAlign: "center" }}>
-            <WiiText text="Omar Saraj" scale={2.7} glyphFilter="none" />
-            <p style={{
-              fontFamily: "var(--font-wii)",
-              fontSize:   "1rem",
-              color:      "#fff",
-              marginTop:  "0.6rem",
-              whiteSpace: "nowrap",
-            }}>
-              Computer Engineering student at the University of Waterloo
-            </p>
-          </div>
-        )}
+        </div>
+
+        {/* Menu buttons */}
+        <div className="flex flex-col" style={{ gap: "0.4rem" }}>
+          {SECTIONS.map((sec) => (
+            <button
+              key={sec.id}
+              className={`wii-button ${selected === sec.id ? "highlighted" : ""}`}
+              style={{ height: 66 }}
+              aria-pressed={sec.id === "experience" || sec.id === "projects" ? undefined : selected === sec.id}
+              onClick={() => onSection(sec.id)}
+            >
+              <span style={{ position: "relative", zIndex: 1 }}>
+                <WiiText text={sec.label} scale={1.05} />
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Social tiles */}
+        <div className="grid grid-cols-2" style={{ gap: "0.7rem" }}>
+          <button className="wii-tile" aria-label="GitHub" onClick={() => openExternal(GITHUB_URL)}>
+            <span style={{ position: "relative", zIndex: 1 }}><GithubIcon size={52} /></span>
+          </button>
+          <button className="wii-tile" aria-label="LinkedIn" onClick={() => openExternal(LINKEDIN_URL)}>
+            <span style={{ position: "relative", zIndex: 1 }}><LinkedinIcon size={52} /></span>
+          </button>
+        </div>
       </div>
-
-      {/* ── Icon tiles — tex1_168x128 texture, pinned over the video's coloured icon boxes ── */}
-
-      {/* GitHub — over the purple dumbbell box (~58% × 74% on 16:9) */}
-      <button
-        className="wii-icon-tile flex flex-col items-center justify-center gap-1"
-        onClick={() => window.open("https://github.com/1sarajoma", "_blank")}
-        style={{
-          position:            "absolute",
-          left:                "58.5%",
-          top:                 "81.5%",
-          width:               "clamp(227px, 22.7vw, 392px)",
-          height:              "calc(clamp(178px, 17.8vw, 308px) * 128 / 168)",
-          zIndex:              20,
-          backgroundImage:     "url('/tex1_168x128_2dc2b15cda7148e3_5.png')",
-          backgroundSize:      "100% 100%",
-          backgroundRepeat:    "no-repeat",
-          backgroundPosition:  "center",
-          border:              "none",
-          outline:             "none",
-        }}
-      >
-        <span style={{ position: "relative", zIndex: 1 }}>
-          <svg viewBox="0 0 24 24" className="w-20 h-20 text-slate-700" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22" />
-          </svg>
-        </span>
-      </button>
-
-      {/* LinkedIn — over the green triangle box (~84.5% × 74% on 16:9) */}
-      <button
-        className="wii-icon-tile flex flex-col items-center justify-center gap-1"
-        onClick={() => window.open("https://www.linkedin.com/in/omar-saraj-1993a433a/", "_blank")}
-        style={{
-          position:            "absolute",
-          left:                "82%",
-          top:                 "81.5%",
-          width:               "clamp(227px, 22.7vw, 392px)",
-          height:              "calc(clamp(178px, 17.8vw, 308px) * 128 / 168)",
-          zIndex:              20,
-          backgroundImage:     "url('/tex1_168x128_2dc2b15cda7148e3_5.png')",
-          backgroundSize:      "100% 100%",
-          backgroundRepeat:    "no-repeat",
-          backgroundPosition:  "center",
-          border:              "none",
-          outline:             "none",
-        }}
-      >
-        <span style={{ position: "relative", zIndex: 1 }}>
-          <svg viewBox="0 0 24 24" className="w-20 h-20 text-slate-700" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6z" />
-            <rect x="2" y="9" width="4" height="12" />
-            <circle cx="4" cy="4" r="2" />
-          </svg>
-        </span>
-      </button>
-
-    </main>
+    </div>
   );
 }
